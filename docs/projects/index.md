@@ -1,21 +1,40 @@
 <span id="项目"></span>
 
-# 我该用哪个项目？
+# 选择适合你的工具
 
-选择你要完成的事，然后直接跟着一份完整教程开始。三个项目可以独立使用，不需要把它们全部装上。
+ZeroDeNet 由三个职责清晰的项目组成。你可以只用其中一个，也可以把它们串成一套完整的自建网络方案。
 
-| 你想做什么 | 用哪个工具 | 开始操作 |
+## 三十秒选型
+
+| 你现在想做什么 | 选这个项目 | 直接开始 |
 | --- | --- | --- |
-| 已有订阅或配置，想在电脑上连接 | **ZNet Sink**：桌面客户端 | [从安装到第一次连接](/projects/znet-sink/guides/first-connection) |
-| 用配置文件在电脑或服务器上运行代理 | **Zero Core**：代理内核 | [运行第一个代理](/projects/core/guides/quickstart) |
-| 集中管理自己的节点，给自己或他人分享线路 | **ZBoard**：基础面板 | [从部署到第一条可用线路](/projects/zboard/guides/) |
+| 已有订阅、配置或 WireGuard / Tailscale，想在电脑上直接用 | **ZNet Sink**（桌面客户端） | [完成第一次连接 →](/projects/znet-sink/guides/first-connection) |
+| 在电脑、网关或服务器上用 JSON 配置文件运行代理内核 | **Zero Core**（代理内核） | [运行第一个代理 →](/projects/core/guides/quickstart) |
+| 集中管理多台服务器、协议节点、用户订阅与流量 | **ZBoard**（管理面板） | [搭建第一条可用线路 →](/projects/zboard/guides/quickstart) |
 
-## 它们如何配合
+::: tip 常见误区
+- **只需要上网？** 安装 **ZNet Sink** 即可，它会自动帮你下载和管理本机 Zero 内核，**不需要**部署 ZBoard。
+- **只有一两台自用服务器？** 可以直接部署 **Zero Core**；如果你想要 Web 控制台、免 SSH 一键装节点、多协议与订阅生成，再上 **ZBoard**。
+:::
 
-Zero Core 负责实际连接和转发；ZNet Sink 负责本机的配置与操作界面；ZBoard 负责服务器、用户和订阅管理。
+## 项目总览
 
-只有订阅时，从 ZNet Sink 开始即可。需要自己管理节点和分享账户时，再使用 ZBoard。想了解完整搭配方式，可以看[项目如何配合使用](/solutions/)。
+<ProjectCatalog />
 
-## 找不到说明中的功能？
+## 它们是如何协同工作的？
 
-先到对应项目的故障排查页按现象检查。如果是界面入口缺失、配置字段不识别或升级后发生变化，再看[升级与兼容](/progress)。
+```text
+  [ 你的电脑 / 浏览器 ]
+           │
+           ▼
+     ZNet Sink (桌面界面)  ◄─── 可选安装 Connect 插件对接面板账户
+           │ 本地 IPC
+           ▼
+     Zero Core (本机内核)  ──── 协议转发 / WireGuard / Tailscale ────► [ 远程节点 (Zero Core) ]
+                                                                                  ▲
+                                                                   免 SSH 反向控制链路 / 协议下发
+                                                                                  │
+                                                                           ZBoard (管理面板)
+```
+
+想了解完整搭配场景和数据边界，请继续阅读[架构与典型组合](/solutions/)；想查看最新 v0.0.3 变动与版本兼容要求，请看[版本、升级与兼容](/progress)。

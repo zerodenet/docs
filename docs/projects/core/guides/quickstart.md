@@ -1,51 +1,29 @@
----
-prev:
-  text: Zero Core
-  link: /projects/core/
-next:
-  text: 接入远程节点与分流
-  link: /projects/core/guides/configuration-basics
----
+# 快速上手：运行第一个代理
 
-# 第一次使用 Zero Core {#启动第一个-zero-节点}
+本页带你在本机下载 Zero Core、写一份最小配置、启动本地代理并验证请求。**无需远程服务器，也无需管理员权限**，大约 3 分钟即可跑通。
 
-这份教程会让一条请求经过你本机的 Zero。你不需要远程服务器或管理员权限；先用直连出口验证程序，再接入自己的代理节点。
+## 第 1 步：下载并验证可执行文件
 
-## 1. 下载并解压 {#下载发行包}
+前往 [Zero Core Releases](https://github.com/zerodenet/core/releases) 下载匹配你系统的压缩包并解压（如 Linux 的 `zero-linux-x86_64.tar.gz`、macOS 的 `zero-darwin-aarch64.tar.gz` 或 Windows 的 `zero-windows-x86_64.zip`）。
 
-打开 [Core Releases](https://github.com/zerodenet/core/releases)，在所选发行页下载与你的系统和 CPU 匹配的压缩包，以及同名 `.sha256` 校验文件。发行页会标明是否为预发布版本。
+进入解压目录，执行构建信息命令确认程序可用：
 
-| 系统 | 压缩包 |
-|------|--------|
-| Linux x86_64，GNU/glibc | `zero-linux-x86_64.tar.gz` |
-| Linux x86_64，musl | `zero-linux-x86_64-musl.tar.gz` |
-| macOS，Apple Silicon | `zero-darwin-aarch64.tar.gz` |
-| macOS，Intel | `zero-darwin-x86_64.tar.gz` |
-| Windows x86_64 | `zero-windows-x86_64.zip` |
+::: code-group
+```bash [Linux / macOS]
+chmod +x ./zero
+./zero build-info
+```
 
-确认压缩包的 SHA-256 与校验文件一致，然后用系统解压工具解压到自己可写的固定目录。Windows 可右键选择“全部解压”，并保留整个包内的文件，包括 `wintun.dll` 和许可证。
-
-::: details 如何查看 SHA-256
-
-将下列文件名换成你下载的包，并与同名 `.sha256` 文件中的值比较：
-
-- Linux：`sha256sum zero-linux-x86_64.tar.gz`
-- macOS：`shasum -a 256 zero-darwin-aarch64.tar.gz`
-- Windows PowerShell：`Get-FileHash .\zero-windows-x86_64.zip -Algorithm SHA256`
-
-不一致时不要运行该包，重新从发行页下载。
+```powershell [Windows PowerShell]
+.\zero.exe build-info
+```
 :::
 
-在 `zero` 或 `zero.exe` 所在目录打开终端，确认程序能运行：
+看到 `build_id`、`features` 和 `protocol_capabilities` 输出即可继续。
 
-- Linux/macOS：`./zero build-info`
-- Windows PowerShell：`.\zero.exe build-info`
+## 第 2 步：创建最小配置
 
-能看到构建信息即可继续。后续命令都在这个目录执行，不必先把程序加入 `PATH`。
-
-## 2. 创建配置 {#_1-创建配置}
-
-在同一目录新建 `config.json`，复制下面的完整内容。Windows 注意文件名不要变成 `config.json.txt`。
+在同一目录新建 `config.json`：
 
 ```json
 {
@@ -57,72 +35,57 @@ next:
       "protocol": { "type": "mixed" }
     }
   ],
-  "route": { "final": { "type": "direct" } }
+  "route": {
+    "final": { "type": "direct" }
+  }
 }
 ```
 
-这份配置在本机 `127.0.0.1:7890` 提供 SOCKS5 和 HTTP 代理入口，并由本机直接连接目标。它不会改变你的公网出口，也不会自动修改系统代理或接管其他应用。
+这份配置会在本机 `127.0.0.1:7890` 同时提供 **SOCKS5 + HTTP** 混合代理入口，并将所有流量直连发出（不会修改你的系统代理设置）。
 
-## 3. 校验并启动 {#_2-先校验}
+## 第 3 步：校验配置并启动
 
-先校验配置：
+先使用 `validate` 做离线校验（不会影响已运行的内核，也不会改写本地缓存）：
 
-```bash
+::: code-group
+```bash [Linux / macOS]
 ./zero validate config.json
-```
-
-Windows PowerShell 使用：
-
-```powershell
-.\zero.exe validate .\config.json
-```
-
-看到下面的成功信息后再启动；有错误时，先按提示修正文件：
-
-```text
-config valid: 1 inbounds, 0 outbounds, 0 groups, 0 rules
-```
-
-<span id="_3-启动"></span>
-
-Linux/macOS 启动命令：
-
-```bash
 ./zero run config.json
 ```
 
-Windows PowerShell：
-
-```powershell
+```powershell [Windows PowerShell]
+.\zero.exe validate .\config.json
 .\zero.exe run .\config.json
 ```
+:::
 
-保持这个终端开启。Zero 在前台运行不是卡住了；下面的测试请另开一个终端。
+保持该终端窗口运行，此时 Zero Core 已在监听 `127.0.0.1:7890` 以及默认本地 IPC 通道（Unix 为 `$HOME/.zero/control.sock`，Windows 为 `\\.\pipe\zero-control`）。
 
-## 4. 发出第一条请求 {#_4-验证代理和状态}
+## 第 4 步：验证代理与运行状态
 
-Linux/macOS：
+新开一个终端窗口，分别测试代理连通性与 IPC 状态查询：
 
-```bash
-curl --proxy socks5h://127.0.0.1:7890 https://example.com/
+::: code-group
+```bash [Linux / macOS]
+curl -x http://127.0.0.1:7890 -I https://example.com
+./zero status
 ```
 
-Windows PowerShell：
-
-```powershell
-curl.exe --proxy socks5h://127.0.0.1:7890 https://example.com/
+```powershell [Windows PowerShell]
+curl.exe -x http://127.0.0.1:7890 -I https://example.com
+.\zero.exe status
 ```
+:::
 
-看到目标网页内容，就说明这条请求已通过 Zero 的本地入口并成功直连。若提示连接被拒绝，检查运行终端是否退出、端口是否为 7890；若目标超时，检查本机能否访问该网站及 Zero 的错误日志。
+看到 HTTP 响应头以及 `zero status` 返回内核运行信息，说明本机代理已经跑通！
 
-你也可以把应用的 HTTP 或 SOCKS5 代理设为 `127.0.0.1:7890`。未设置代理的应用仍使用原来的网络。想接管系统流量，需要另外配置 TUN，先不要为这次测试修改系统路由。
+## 第 5 步：停止运行
 
-需要确认实例状态时，在另一终端运行 `./zero status`；Windows 使用 `.\zero.exe status`。其他常见问题见[故障排查](./troubleshooting)。
-
-## 5. 停止 {#_5-停止}
-
-如果为应用设置了代理，先关闭该应用的代理设置，再回到运行 `zero run` 的终端按 `Ctrl+C`。否则应用可能继续连接已经停止的本地代理。
+回到启动 `zero run` 的终端，按 `Ctrl + C` 即可优雅退出。
 
 ## 下一步
 
-继续[接入自己的远程节点](./configuration-basics)：保留本地入口，填入服务端提供的地址、协议和凭证，再把默认路由指向该节点。该教程提供完整配置，并接着说明如何让内网目标直连。
+- 接入自己的远程代理节点或协议？阅读 [配置结构与核心字段](../configuration/) 与 [协议支持与配置示例](../protocols/)。
+- 需要规则分流、GeoIP / ASN 或规则集？阅读 [路由分流与规则集](../configuration/routing)。
+- 需要接管系统全局流量与自定义 DNS？阅读 [TUN、DNS、Fake-IP 与 Hosts](../configuration/tun-dns-hosts)。
+- 准备部署到生产环境或对接控制 API？阅读 [日常运维与热更新](./operations) 与 [控制面总览与安全模型](../control-plane/)。

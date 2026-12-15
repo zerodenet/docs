@@ -1,129 +1,86 @@
-# Docker 部署选项 {#首次安装}
+# 部署选项、初始化与存储备份
 
-第一次搭建请跟随[从零到第一条可用线路](./)。本页补充 MySQL、网络和已有部署选项；使用默认 SQLite 的读者无需另走一遍。
+本页覆盖 ZBoard 的所有生产部署方式（SQLite / MySQL / 蓝绿部署）、完整环境变量、宿主机持久化目录规范以及原子备份与恢复方案。
 
-## 安装前准备
+## Docker Compose 文件选型（`deploy/docker/`）
 
-发布 Compose 只运行 ZBoard，镜像已经包含后端和 Web 控制台，不创建 MySQL 或 Redis。它要求 Linux amd64、Docker Engine 与 Compose 插件，并连接一个已存在的 Docker 网络。
+| 文件 | 用途 | 说明 |
+| --- | --- | --- |
+| `docker-compose.release.yml` | **生产发布基础文件** | 拉取 `ghcr.io/zerodenet/zboard:${ZBOARD_IMAGE_TAG}`（`linux/amd64`），加入外部网络 `${ZBOARD_EXTERNAL_NETWORK}`，不自动创建数据库容器 |
+| `docker-compose.sqlite.yml` | **SQLite 叠加文件** | 挂载 `${ZBOARD_DATABASE_HOST_DIR:-./data}` → `/var/lib/zboard/data`；与 `release.yml` 组合使用 |
+| `docker-compose.blue-green.yml` | **蓝绿零停机模板** | 内含 `mysql:8.4`、`zboard-blue`、`zboard-green`（`standby` profile）与 `nginx:1.27-alpine` |
+| `docker-compose.yml` | 本地源码构建 | 适合开发自构建 |
 
-- MySQL：准备一个空的 MySQL 8 数据库，以及能建表和读写的应用账号；生产环境不接受 root 账号。
-- SQLite：数据保存在持久目录，不需另装数据库。
-- 两种方式都要保留配置、加密密钥和数据目录。已有站点先看[升级与恢复](./maintenance#upgrade)。
+## 核心环境变量（`.env.release`）
 
-## 1. 获取部署文件
+### 必填变量（为空时 Compose 会拒绝启动）
+- `ZBOARD_IMAGE_TAG`：镜像版本标签（如 `v0.0.3-dev.202612110951`）。
+- `ZBOARD_EXTERNAL_NETWORK`：已存在的 Docker 外部网络名。
+- `ZBOARD_DATA_SOURCE`：数据库连接串（MySQL DSN 或 SQLite 路径 `/var/lib/zboard/data/zboard.db`）。
+- `ZBOARD_JWT_SECRET`：JWT 签名密钥（至少 32 字节，使用 `openssl rand -hex 32` 生成）。
+- `ZBOARD_CREDENTIAL_ENCRYPTION_KEY`：加密数据库中所有节点凭据、SSH 密钥、外部供应商与插件配置的核心密钥。**一旦丢失，已保存的加密凭据将无法解密！**
 
-在 [Releases](https://github.com/zerodenet/zboard/releases) 选择发行版，阅读发布说明。获取同一标签的部署文件：
+### 常用可选变量
+
+| 变量名 | 默认值 / 可选值 | 说明 |
+| --- | --- | --- |
+| `ZBOARD_ENVIRONMENT` | `production` | `production` / `development` / `test` |
+| `ZBOARD_HTTP_BIND` / `ZBOARD_HTTP_PORT` | `127.0.0.1` / `8080` | 宿主机监听地址与端口 |
+| `ZBOARD_PULL_POLICY` | `always` | 从仓库拉取用 `always`；离线 `docker load` 后改 `missing` |
+| `ZBOARD_DATABASE_DRIVER` | `mysql` | `mysql` 或 `sqlite` |
+| `ZBOARD_DATABASE_MAX_OPEN_CONNECTIONS` | `8`（范围 `1..256`） | SQLite 模式强制为 `1` |
+| `ZBOARD_DATABASE_MAX_IDLE_CONNECTIONS` | `2` | SQLite 模式强制为 `1` |
+| `ZBOARD_BOOTSTRAP_ADMIN_EMAIL` / `..._PASSWORD` | 空 | 留空时走浏览器 `/setup`；若填写则必须成对提供，生产密码不少于 16 字节，且不会覆盖已有管理员 |
+| `ZBOARD_ZERO_KERNEL_CONTRACT` | `legacy` | `legacy` / `native-local` / `native-local-mieru`（开启原生本地契约时需配 `ZBOARD_ZERO_LOCAL_VERSION`） |
+| `ZBOARD_PLUGIN_CATALOG_URL` | 空 | 插件市场公开 HTTPS 目录地址 |
+
+## MySQL 生产部署示例
+
+如果已有独立的 MySQL 8.x 实例（假设接入同一个外部网络 `zboard_backend`），在 `.env.release` 中设置：
 
 ```bash
-read -r -p '请输入选定的 Release 标签：' ZBOARD_VERSION
-git clone --branch "$ZBOARD_VERSION" --depth 1 https://github.com/zerodenet/zboard.git
-cd zboard/deploy/docker
-cp .env.release.example .env.release
-chmod 600 .env.release
-```
-
-把 `.env.release` 的 `ZBOARD_IMAGE_TAG` 改为刚选择的完整标签。不要沿用示例中的旧默认值，也不要混用其他版本的部署文件。
-
-## 2. 填写配置
-
-以下是使用现有 MySQL 的主要配置项，编辑 `.env.release` 并替换占位值：
-
-```dotenv
-ZBOARD_IMAGE_TAG=YOUR_SELECTED_RELEASE_TAG
-ZBOARD_PULL_POLICY=always
-ZBOARD_HTTP_BIND=127.0.0.1
-ZBOARD_HTTP_PORT=8080
-ZBOARD_EXTERNAL_NETWORK=your_existing_docker_network
 ZBOARD_DATABASE_DRIVER=mysql
-ZBOARD_DATA_SOURCE='zboard:YOUR_DATABASE_PASSWORD@tcp(mysql:3306)/zboard?charset=utf8mb4&parseTime=true&loc=UTC'
-ZBOARD_JWT_SECRET=YOUR_RANDOM_JWT_SECRET
-ZBOARD_CREDENTIAL_ENCRYPTION_KEY=YOUR_RANDOM_ENCRYPTION_KEY
+ZBOARD_DATA_SOURCE="zboard:STRONG_DB_PASSWORD@tcp(mysql:3306)/zboard?charset=utf8mb4&parseTime=true&loc=UTC"
 ```
 
-MySQL 容器要连接同一网络，`mysql` 替换为可达的容器名、网络别名或数据库主机地址。容器内的 `127.0.0.1` 不是宿主机或另一容器。
-
-没有现成网络时可创建 `docker network create zboard_backend`，相应设置 `ZBOARD_EXTERNAL_NETWORK=zboard_backend`，再将 MySQL 接入它。
-
-新安装运行 `openssl rand -hex 32` **两次**，分别填入 JWT 和凭据加密密钥。不要复用同一个值，重启或升级也不要重新生成。`ZBOARD_BOOTSTRAP_ADMIN_EMAIL` 与 `ZBOARD_BOOTSTRAP_ADMIN_PASSWORD` 留空时，通过浏览器安装向导创建管理员。
-
-## 3. 准备目录并启动
-
-默认目录执行：
+初始化目录并启动（无需叠加 `docker-compose.sqlite.yml`）：
 
 ```bash
 sh ./prepare-host-dirs.sh
-mkdir -p ./artifacts/kernel-uploads ./kernel-uploads
-chmod 0755 ./artifacts/kernel-uploads
-chmod 0750 ./kernel-uploads
-docker compose -f docker-compose.release.yml --env-file .env.release config --quiet
-docker compose -f docker-compose.release.yml --env-file .env.release pull
 docker compose -f docker-compose.release.yml --env-file .env.release up -d
-docker compose -f docker-compose.release.yml --env-file .env.release ps
-curl --fail http://127.0.0.1:8080/readyz
 ```
 
-自定义挂载位置见[目录准备](./storage-and-backups#required-host-directories)。无法启动时执行同一 Compose 命令的 `logs --tail 100 zboard`，检查网络、数据库连接、配置与目录权限。
+## 宿主机持久化目录（`prepare-host-dirs.sh`）
 
-## 4. 创建管理员
+首次启动以及每次跨版本升级前，务必执行 `sh ./prepare-host-dirs.sh`。它会按严格权限准备以下目录：
 
-主机上的 HTTPS 反向代理转发到 `http://127.0.0.1:8080`；容器化反向代理使用共享 Docker 网络中的 `zboard:8080`。确认面板域名可访问后，回到[主教程第 2 步](./#setup)创建站点和管理员。
+| 宿主机目录（环境变量） | 默认路径 & 权限 | 容器挂载点 | 用途 |
+| --- | --- | --- | --- |
+| `ZBOARD_FILE_HOST_DIR` | `./files` (`0700`) | `/var/lib/zboard/files` (`rw`) | Logo、图标与工单附件 |
+| `ZBOARD_PLUGIN_HOST_DIR` | `./plugins` (`0700`) | `/var/lib/zboard/plugins` (`rw`) | 已安装的 `.zbplugin` 插件包 |
+| `ZBOARD_ZERO_ARTIFACT_HOST_DIR` | `./artifacts` (`0755`) | `/var/lib/zboard/artifacts` (**`ro`**) | 可信 Zero 静态二进制与校验文件（只读） |
+| `ZBOARD_MANAGED_RULE_HOST_DIR` | `./managed-rules` (`0750`) | `/var/lib/zboard/artifacts/rules` (`rw`) | 托管规则集 Zero Rule IR 与编译后 ZRS |
+| `ZBOARD_KERNEL_UPLOAD_HOST_DIR` | `./kernel-uploads` (`0750`) | `/var/lib/zboard/artifacts/kernel-uploads` (`rw`) | 浏览器上传的离线内核包与维护产物 |
+| `ZBOARD_ZERO_EVENT_SPOOL_HOST_DIR` | `./zero-events` (`0750`) | `/var/lib/zboard/zero-events` (`rw`) | Zero 事件文件缓冲（Spool） |
+| `ZBOARD_DATABASE_HOST_DIR` | `./data` (`0750`) | `/var/lib/zboard/data` (`rw`) | 仅 SQLite 模式使用 |
 
-## 5. 配置第一条服务
+::: warning 蓝绿部署必须隔离 Event Spool
+使用 `docker-compose.blue-green.yml` 时，`files`、`plugins`、`artifacts`、`managed-rules`、`kernel-uploads` 可以在蓝绿实例间共享，但 **Zero Event Spool 必须严格隔离**（分别挂载 `ZBOARD_ZERO_EVENT_SPOOL_BLUE_HOST_DIR` 与 `ZBOARD_ZERO_EVENT_SPOOL_GREEN_HOST_DIR`）。另外，同一数据库在同一时刻只有**一个实例**持有插件执行租约（1 分钟心跳）。
+:::
 
-部署完成后，从[主教程第 3 步](./#connect-node)接入服务器，继续完成协议、订阅和客户端连接。后续步骤集中在同一篇教程中。
+## 健康检查接口
 
-## 保存部署数据
+- `GET /healthz`：存活探针（返回 `{"service":"zboard","ready":true}`）。
+- `GET /readyz`：就绪探针，检查数据库连通性（就绪返回 `200` `{"service":"zboard","ready":true,"db":true}`，不可用返回 `503`）。
+- `GET /api/v1/version`：返回当前面板版本、`zero_kernel_contract` 与 `protocol_capabilities`。
 
-数据库、`.env.release`、凭据加密密钥、规则目录、上传内核目录、插件目录及 Zero 事件队列都要保存。具体挂载与恢复要求见[存储与备份](./storage-and-backups)。
+## 备份与恢复单元 {#备份与恢复单元}
 
-## 使用 SQLite
+请将以下 **6 项作为一个完整一致的恢复单元**同步备份（建议在低峰期或先短暂停服后备份，避免数据库与文件状态错位）：
 
-SQLite 的完整首次部署命令见[主教程第 1 步](./#deploy)。与 MySQL 的关键区别是：
-
-```dotenv
-ZBOARD_DATABASE_DRIVER=sqlite
-ZBOARD_DATA_SOURCE=/var/lib/zboard/data/zboard.db
-ZBOARD_DATABASE_HOST_DIR=./data
-```
-
-准备目录时传入 `ZBOARD_DATABASE_DRIVER=sqlite`；每次 Compose 操作同时使用 `docker-compose.release.yml` 与 `docker-compose.sqlite.yml`。已有数据切换驱动要执行[数据库迁移](./maintenance)，不能只换连接地址。
-
-## 使用离线镜像包 {#offline-image}
-
-面板主机无法访问镜像仓库时，在可联网的电脑上取得同一 Release 的 `zboard_<标签>_linux_amd64-image.tar.gz`、`SHA256SUMS` 和部署文件，再安全传到面板主机。Docker 镜像包含 Web 控制台。
-
-在下载文件所在目录校验、加载镜像（`ZBOARD_VERSION` 填完整发行标签）：
-
-```bash
-read -r -p '请输入选定的 Release 标签：' ZBOARD_VERSION
-image_archive="zboard_${ZBOARD_VERSION}_linux_amd64-image.tar.gz"
-awk -v archive="$image_archive" '$2 == archive { print }' SHA256SUMS |
-  sha256sum --check --strict &&
-docker load --input "$image_archive" &&
-docker image inspect "ghcr.io/zerodenet/zboard:${ZBOARD_VERSION}" >/dev/null
-```
-
-确认目标镜像包校验为 `OK`；任何校验失败都不要继续。回到部署目录，在 `.env.release` 设置相同的 `ZBOARD_IMAGE_TAG`，将 `ZBOARD_PULL_POLICY` 改为 `never`，准备配置、外部网络和持久目录后，执行本页的 `config --quiet`、`up -d` 和健康检查，**跳过 `pull`**。SQLite 仍需同时使用覆盖文件。
-
-不要把 `zboard_<标签>_linux_amd64.tar.gz` 当作镜像包：它仅含后端程序与节点清理脚本。直接运行后端还需自行准备配置、数据库与匹配的 Web 文件，并通过 `ZBOARD_WEB_DIR` 指向 Web 目录。
-
-离线导入只解决面板镜像获取；节点仍需 SSH、面板公开地址以及实际配置所需的网络。插件、规则和在线内核下载也有各自的外部依赖。
-
-## 允许浏览器上传内核 {#kernel-upload-proxy}
-
-使用[本地上传](./node-management#local-kernel-upload)前，反向代理必须允许对应接口的请求体和上传时间。Nginx 可在面板的 `server` 块中加入以下独立规则；容器化代理将上游换成同网络内的 `zboard:8080`：
-
-```nginx
-location ~ ^/api/v1/nodes/[0-9]+/kernel/upload$ {
-    client_max_body_size 129m;
-    client_body_timeout 180s;
-    proxy_request_buffering off;
-    proxy_read_timeout 190s;
-    proxy_send_timeout 190s;
-    proxy_pass http://127.0.0.1:8080;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-}
-```
-
-保存后先校验代理配置，再按自己的部署方式重新加载。应用接受的文件仍最多为 128 MiB；129 MiB 请求限制为表单封装留出空间。代理、CDN 与其他上游网关也要满足要求，不必扩大其他接口的上传限制。
+1. **数据库**：MySQL `mysqldump` 逻辑备份，或 SQLite 的 `ZBOARD_DATABASE_HOST_DIR`；
+2. **配置文件与密钥**：`.env.release`（尤其是 `ZBOARD_CREDENTIAL_ENCRYPTION_KEY` 与 `ZBOARD_JWT_SECRET`）；
+3. **上传文件**：`ZBOARD_FILE_HOST_DIR`；
+4. **托管规则集**：`ZBOARD_MANAGED_RULE_HOST_DIR`；
+5. **插件目录**：`ZBOARD_PLUGIN_HOST_DIR`；
+6. **事件缓冲与离线内核**：`ZBOARD_ZERO_EVENT_SPOOL_HOST_DIR`（以及若保存了离线内核包的 `ZBOARD_KERNEL_UPLOAD_HOST_DIR`）。

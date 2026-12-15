@@ -1,25 +1,23 @@
-# 参与 ZNet Sink
+# 反馈问题与参与贡献
 
-ZNet Sink 是 Tauri 2/SvelteKit 桌面客户端；Zero Core 是单独维护的代理内核。客户端界面、订阅和桌面集成问题在 [ZNet Sink 仓库](https://github.com/zerodenet/znet-sink)处理。普通使用从[用户指南](../guides/)开始。
+欢迎参与 ZNet Sink 的问题反馈、文档改进与源码贡献。
 
-## 反馈问题
+## 反馈 Bug 或提出建议
 
-先搜索 [Issues](https://github.com/zerodenet/znet-sink/issues)，再附上客户端与内核版本、系统/架构、最小复现步骤、期望结果及第一条错误。说明使用的是正式版、候选版还是源码构建。
+请前往官方仓库提交 Issue：[github.com/zerodenet/znet-sink/issues](https://github.com/zerodenet/znet-sink/issues)（若涉及 Connect 插件对接问题，请提交到 [zerodenet/connect/issues](https://github.com/zerodenet/connect/issues)）。
 
-反馈界面问题时说明简约/专业模式；反馈网络问题时说明系统代理、TUN 和 DNS 状态。按[诊断指南](../guides/data-and-diagnostics)检查材料，不公开订阅 URL、密码、令牌或私人流量。
+为了帮助维护者快速复现，请在 Issue 中提供：
 
-## 贡献代码
+1. **版本信息**：ZNet Sink 完整版本号、所用 Zero Core 版本号，以及相关插件版本。
+2. **运行环境**：操作系统、芯片架构（x86_64 / ARM64）与当前界面模式（简约 / 专业）。
+3. **复现步骤**：做了什么操作、预期结果、实际现象。
+4. **脱敏日志或最小配置**：可通过 **`日志`** 或 **`调试 → IPC 监视器`** 的脱敏复制功能导出，提交前务必删除订阅 URL、令牌、私钥与个人域名。
 
-先阅读仓库的 [AGENTS.md](https://github.com/zerodenet/znet-sink/blob/main/AGENTS.md)和[提交规范](https://github.com/zerodenet/znet-sink/blob/main/COMMIT_CONVENTION.md)，按对应分支的 package.json、Cargo 配置和检查脚本准备环境；不要仅按旧 README 的最低版本推断当前依赖。
+## 参与源码开发
 
-提交变更时说明用户可见变化、验证命令和未验证的平台。界面变更需检查简约/专业模式、窄窗口、重复操作和失败恢复；涉及代理、TUN、更新或退出清理时，自动化测试不能代替实际安装环境验证。
+ZNet Sink 基于 **Tauri v2 + Rust + SvelteKit / Svelte 5** 构建，开源协议为 **MPL-2.0**。
 
-插件作者从源码仓库的[插件包格式](https://github.com/zerodenet/znet-sink/blob/main/docs/gui/plugin-package-v1.md)和[插件 SDK](https://github.com/zerodenet/znet-sink/blob/main/docs/gui/plugin-sdk.md)查阅当前契约。实现计划不等于已发布能力；以对应版本代码和实际校验结果为准。
-
-## 修改文档
-
-公开文档优先回答用户要做什么、在哪里操作、成功应看到什么以及失败后去哪里。字段或实现细节只在操作必需时展开，不复制内部开发进度作为使用教程。
-
-核对客户端界面、Zero 内核及发布制品的版本差异；新增功能标明正式版、候选版或源码范围。截图需脱敏并注明演示数据，不能把构建成功写成跨平台安装验收完成。
-
-返回 [ZNet Sink 文档](../)。
+1. Fork [zerodenet/znet-sink](https://github.com/zerodenet/znet-sink) 并从默认开发分支拉出特性分支。
+2. 阅读仓库内的工程规范与架构文档，保持前端类型检查、Rust 编译与单元测试通过。
+3. 提交 Pull Request 时说明改动动机、涉及的界面路径以及已验证的平台范围。
+4. 如果改动影响了用户界面、配置行为或安装步骤，欢迎同步到 [zerodenet/docs](https://github.com/zerodenet/docs) 更新本套文档。

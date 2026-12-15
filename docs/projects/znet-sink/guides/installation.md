@@ -1,85 +1,84 @@
-# 安装包与平台说明 {#安装与首次启动}
+# 安装、平台说明与内核管理
 
-这里补充安装包选择、macOS 提示和 Linux 命令行安装。第一次从零开始使用，请按[完成第一次连接](./first-connection)走完整流程；不必先读完本页。
+本页详细介绍各桌面平台的安装方式、自动更新、移动端现状，以及 ZNet Sink 内置的 Zero 内核安全升级与中断恢复机制。
 
-## 下载安装包
+## 各平台安装方式
 
-打开[客户端下载页](/download)，页面会根据浏览器识别 Windows、macOS 或 Linux，并优先显示适合当前设备的安装包。无法确认芯片架构时，可以手动选择。
+### Windows（x86_64）
 
-也可从[官方发布页](https://github.com/zerodenet/znet-sink/releases)选择安装包。日常使用优先正式版，只有需要测试新功能时再选预发布版本。
+- 推荐使用 **`-setup.exe`**（NSIS 安装包），也可选择 **`.msi`**。
+- 若使用 TUN 模式，Zero 内核会使用随包提供的 `wintun.dll`，首次创建虚拟网卡可能需要管理员权限。
 
-下载与你的平台和架构匹配的安装包，并按系统提示完成安装：
+### macOS（Apple 芯片 / Intel） {#macos-安装与权限处理}
 
-| 平台 | 架构 | 安装包 |
-| --- | --- | --- |
-| Windows 10/11 | x86_64 | NSIS 或 MSI |
-| macOS | Intel、Apple Silicon | DMG |
-| Linux | x86_64 | DEB、RPM 或 AppImage |
+Apple 芯片（M 系列）选择 **`aarch64.dmg`**，Intel Mac 选择 **`x64.dmg`**。
 
-选择安装包本身；`.sig`、`latest.json` 和更新用压缩包不是独立安装程序。当前没有官方 Android/iOS 安装包，也没有 Linux ARM 桌面包。
+- **方式一：DMG 安装**
+  打开 `.dmg`，将 **ZNet Sink** 拖入 `Applications`（应用程序）目录即可。DMG 内同时附带 **`已损坏修复`** 脚本与 **`使用帮助`** 快捷入口。
+- **方式二：一键终端安装脚本**
+  官方仓库提供 `scripts/install-macos.sh`，可自动识别 Apple 芯片或 Intel 架构、下载对应版本并移除隔离属性。
 
-Linux 系统代理使用 GNOME `gsettings`，其他桌面环境可能需要在应用中手动填写代理。TUN 另需系统权限。
-
-不要从非项目发布页下载二次打包程序。升级前先保留原配置，详见[迁移设置与管理内核](./settings-transfer)。
-
-## macOS：提示应用“已损坏”
-
-当前 macOS 安装包尚未完成 Apple 开发者签名和公证。即使文件本身下载完整，macOS 也可能提示“ZNet Sink 已损坏，无法打开”或无法验证开发者。
-
-请先确认 DMG 来自上方 ZeroDeNet 官方 GitHub Releases，并且架构选择正确：Apple 芯片使用 `aarch64.dmg`，Intel Mac 使用 `x64.dmg`。将 ZNet Sink 拖入“应用程序”后，关闭系统提示并打开“终端”，执行：
+::: tip macOS 提示“已损坏”或“无法验证开发者”怎么办？
+当所用发布包未完成 Apple 公证（或使用临时签名）时，macOS Gatekeeper 会拦截启动。确认安装包来自官方 GitHub Releases 后，运行 DMG 内的 **`已损坏修复`**，或在终端执行：
 
 ```bash
-sudo xattr -rd com.apple.quarantine "/Applications/ZNet Sink.app"
+xattr -cr "/Applications/ZNet Sink.app"
+```
+:::
+
+### Linux（x86_64）
+
+Linux 桌面端需要系统具备 WebKitGTK 4.1 与 AppIndicator3 支持。
+
+::: code-group
+```bash [Ubuntu / Debian (.deb)]
+sudo apt install ./ZNet-Sink_*.deb
 ```
 
-输入当前 Mac 的登录密码后重新打开 ZNet Sink。终端输入密码时不会显示字符，这是正常现象。如果应用放在其他目录，请把命令中的路径改为实际位置。
-
-该命令只移除 ZNet Sink 的下载隔离标记。不要关闭整个系统的 Gatekeeper，也不要对来源不明的应用执行此命令。
-
-## Linux：通过终端安装或运行
-
-Linux 桌面环境不一定会在双击安装包时自动完成安装，建议先打开终端，再根据下载的文件类型执行命令。先进入下载文件所在目录，将以下命令中的“文件名”替换为实际名称。
-
-### Ubuntu / Debian（DEB）
-
-```bash
-cd ~/Downloads
-sudo apt install ./文件名.deb
+```bash [Fedora / RHEL (.rpm)]
+sudo dnf install ./ZNet-Sink_*.rpm
 ```
 
-`apt install ./文件名.deb` 会同时处理软件包依赖。安装完成后，可以从桌面应用菜单打开 ZNet Sink。
-
-### Fedora / RHEL 系（RPM）
-
-```bash
-cd ~/Downloads
-sudo dnf install ./文件名.rpm
+```bash [通用 (.AppImage)]
+chmod +x ./ZNet-Sink_*.AppImage
+./ZNet-Sink_*.AppImage
 ```
+:::
 
-安装完成后，从桌面应用菜单启动。如果系统使用 `yum`，可以把 `dnf` 替换为 `yum`。
+::: info Linux 系统代理说明
+系统代理自动集成面向 GNOME（`gsettings`）。在 KDE、Hyprland 等桌面环境，或面对不读取系统代理的终端/应用时，建议使用 [TUN 接管](./tun-and-dns#tun-流量接管)，或通过托盘菜单的 **`诊断与工具 → 复制代理环境变量`** 在终端里直接导出代理。
+:::
 
-### 通用 AppImage
+## 客户端自动更新
 
-AppImage 不写入系统软件包数据库，需要先授予执行权限，再从终端启动：
+客户端内置签名自动更新（读取官方 Release 的 `latest.json`）。更新前建议在 **`设置 → 应用 → 数据与迁移`** 导出一份设置备份。
 
-```bash
-cd ~/Downloads
-chmod +x 文件名.AppImage
-./文件名.AppImage
-```
+::: warning 关于移动端（Android / iOS）
+ZNet Sink 的移动端宿主框架和后台任务能力仍在 v0.0.3 开发演进中，原生移动 VPN/TUN 转发与正式分发包尚未发布。当前请仅在桌面端使用。
+:::
 
-以后仍可执行同一个 AppImage 文件启动客户端；如果移动了文件，需要从新位置运行。当前官方 Linux 桌面安装包仅提供 x86_64 版本。
+## Zero 内核版本管理
 
-## 完成首次引导
+进入 **`设置 → 版本管理`** 即可统一管理本机 Zero 内核，无需手工解压缩替换。
 
-完成引导只表示进入应用，内核和订阅仍需实际准备。为便于先验证系统代理，在首次引导中选择专业模式；以后可在标题栏或设置中更改。
+### 在线下载与手动指定
 
-## 准备内核组件
+- **渠道切换**：支持 **`稳定版`**（`stable`）、**`测试版`**（`beta`）和 **`开发版`**（`nightly`）。
+- **断点续传与校验**：下载支持断点续传与最多 4 次自动重试，完成后自动进行 **SHA-256 校验**（显示 **`SHA256 已校验`** 徽章）。
+- **本地二进制切换**：也可点击 **`选择`** 指定本机已下载的 `zero` / `zero.exe`，执行 **`切换内核`** 或 **`重载内核`**。
 
-客户端安装成功但提示没有内核时，打开“设置 → 版本管理”安装 Zero，或选择已有的 `zero` / `zero.exe`。安装后应显示有效路径和版本。
+### 升级前预检与事务回滚（v0.0.3）
 
-内核和客户端分别更新。安装、导入来源和连接的连续步骤见[第一次连接](./first-connection#_2-安装-zero-内核)；已有内核需要升级时，见[安装与选择内核](./settings-transfer#安装与选择内核)。
+每次切换或升级内核时，ZNet Sink 会自动执行隔离预检，确保不会把坏内核换上去导致断网：
 
-## 下一步
+1. **版本校验**：运行候选内核 `--version`，确认版本号匹配。
+2. **托管能力校验**：运行 `help`，确认支持 `--parent-lifetime-stdin` 托管生命周期。
+3. **当前配置兼容性校验**：在隔离临时目录运行 `validate <当前配置>`，如果当前配置与新内核不兼容，会直接报错并中止切换，原内核保持不动。
+4. **事务替换**：通过备份旧内核并记录事务回执完成切换；如果重启或恢复代理/TUN 失败，自动回滚到上一可用内核。
 
-安装完成后，回到[第一次连接](./first-connection)继续准备内核和代理来源。
+### 升级中断自动恢复（v0.0.3）
+
+如果在内核升级替换中途发生电脑断电、客户端崩溃或被强杀，下次启动时客户端会自动检测到未提交的升级回执，并在 **`设置 → 版本管理`** 顶部弹出黄色提示条：**`检测到上次内核升级中断`**。
+
+- 点击 **`从备份恢复`**：自动还原升级前的内核二进制与配置状态。
+- 确认文件已自行修复后，也可点击 **`清理中断记录`** 解除锁定。

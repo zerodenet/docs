@@ -1,26 +1,25 @@
-# 参与 ZBoard
+# 参与 ZBoard 开发
 
-ZBoard 面向自用与分享：核心保留日常节点、账户和订阅管理，额外能力通过明确的插件接口扩展。贡献应保留已有可用流程，不因定位调整擅自删除订单、供应商、DNS 或证书等功能。
+欢迎为 ZBoard 反馈问题、提交补丁、开发插件或改进文档。
 
-## 文档贡献
+## 反馈 Bug 与建议
 
-使用文档维护在 [zerodenet/docs](https://github.com/zerodenet/docs) 的 `docs/projects/zboard/`，产品仓库的本地 `docs/` 不参与发布。
+请前往 [github.com/zerodenet/zboard/issues](https://github.com/zerodenet/zboard/issues) 提交 Issue，建议附上：
 
-- 先写使用者要完成的任务、操作步骤和成功标准，避免按内部模块罗列实现。
-- 功能声明核对具体 Release，区分正式、RC 和仅源码可见的能力。
-- 保留已有链接与锚点；新增页面才更新导航，完成后运行 `pnpm check:build`。
-- 临时方案、测试日志和机器配置不放进公开用户指南。
+1. ZBoard 版本号（`GET /api/v1/version` 输出）、数据库类型（SQLite / MySQL）与节点 Zero Core 版本号；
+2. 清晰的复现步骤、预期结果与实际报错；
+3. **脱敏后**的容器日志或任务记录（务必先移除 `ZBOARD_JWT_SECRET`、`ZBOARD_CREDENTIAL_ENCRYPTION_KEY`、数据库密码、Bootstrap 令牌、订阅链接与用户隐私信息）。
 
-## 代码与插件贡献
+## 技术栈与本地开发
 
-产品代码和缺陷提交到 [ZBoard 仓库](https://github.com/zerodenet/zboard)，按 [CONTRIBUTING.md](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/CONTRIBUTING.md) 的分支、提交和验证要求执行。
+ZBoard 仓库由三部分组成（参见 `deploy/docker/Dockerfile`）：
+- **后端**：Go (`golang:1.26`)，提供核心 API、节点控制面适配器、计费对账引擎与插件宿主；
+- **前端**：Node.js 22 + pnpm 11 + Vue / TypeScript；
+- **规则编译器**：Rust (`zrs-compiler`)，负责将 Zero Rule IR 编译为 ZRS 二进制。
 
-项目约定：
+本地开发可直接参考仓库根目录的 `README` 与 `deploy/docker/docker-compose.yml` / `docker-compose.development.yml` 启动开发环境。
 
-1. API 变更同步 `backend/api/openapi.yaml` 和契约测试。
-2. 数据结构由 `backend/migrations/` 的版本化 SQL 管理，不修改已发布迁移或改用运行时 AutoMigrate。
-3. SSH、发布、支付回调和权限变更等敏感操作保留校验、幂等与审计测试。
-4. 插件使用已开放的窄接口，不能绕过核心权限或把原生进程当作安全沙箱。
-5. 后端运行测试与 vet；前端运行测试、类型检查和生产构建。涉及节点行为时补真实节点/客户端验证，未运行的检查明确记录。
+## 贡献与文档约定
 
-[本地启动与验证](./development)是贡献环境入口。[插件开发约定](../plugins/development)只保留打包、信任和接口的必要说明，完整契约链接到对应源码，避免维护另一份实现手册。
+- 代码改动请通过特性分支提交 Pull Request，并确保后端测试、前端类型检查与迁移校验通过；
+- ZBoard 的公开使用与运维文档统一维护在 [zerodenet/docs](https://github.com/zerodenet/docs) 的 `docs/projects/zboard/` 目录中，产品仓库仅保留入口 README 与发版说明；涉及用户可见界面或配置变更时，请同步更新本站文档。
