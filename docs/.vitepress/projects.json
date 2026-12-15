@@ -3,7 +3,7 @@
     "id": "znet-sink",
     "name": "ZNet Sink",
     "tagline": "桌面代理客户端",
-    "description": "导入已有配置或订阅，在电脑上选择节点、开启代理并检查连接。",
+    "description": "导入订阅、本地配置或 WireGuard / Tailscale 端点，在电脑上选节点、配分流并开启系统代理或 TUN。",
     "kind": "application",
     "status": "active",
     "repository": "https://github.com/zerodenet/znet-sink",
@@ -17,8 +17,8 @@
   {
     "id": "core",
     "name": "Zero Core",
-    "tagline": "网络代理内核",
-    "description": "在电脑或服务器上运行代理，配置协议、分流、DNS 与 TUN。",
+    "tagline": "高性能网络代理内核",
+    "description": "用声明式 JSON 配置运行多协议入站与出站、WireGuard / Tailscale 组网、精细分流、DNS / TUN 与 v2 控制面。",
     "kind": "kernel",
     "status": "active",
     "repository": "https://github.com/zerodenet/core",
@@ -31,13 +31,13 @@
   {
     "id": "zboard",
     "name": "ZBoard",
-    "tagline": "自用与分享的基础面板",
-    "description": "集中管理节点、用户、订阅和用量，需要额外能力时再安装插件。",
+    "tagline": "轻量级节点与订阅管理面板",
+    "description": "支持免 SSH 一键接入与内核运维，集中管理服务器、协议服务、转发池、用户订阅与插件扩展。",
     "kind": "application",
     "status": "active",
     "repository": "https://github.com/zerodenet/zboard",
     "docsRoot": "/projects/zboard/",
-    "quickStart": "/projects/zboard/guides/",
+    "quickStart": "/projects/zboard/guides/quickstart",
     "audiences": ["operator", "contributor"]
   }
 ]

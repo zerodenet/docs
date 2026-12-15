@@ -1,64 +1,47 @@
-# 插件开发与运维
+# 插件开发、接口与治理参考
 
-这页保留插件贡献所需的基本约定与源码入口。安装和日常管理请先读[用户安装指南](./marketplace)；无需为了使用插件学习 SDK。
+本页面向希望为 ZBoard 编写扩展插件的开发者，汇总插件清单规范（`schema_version: 1`）、8 个宿主 UI 插槽、扩展能力边界、身份接口契约与生命周期治理规则。
 
-开发时使用与目标宿主一致的源码和测试，以已开放的接口为准。
+## 清单与兼容性声明（`schema_version: 1`）
 
-## 配置宿主
+每个 `.zbplugin` 包必须包含经过 Ed25519 签名的清单文件，关键声明如下：
 
-插件目录应独立持久化，并与数据库、凭证加密密钥一起备份；参见[部署配置](./marketplace#_1-配置市场来源)。默认市场可直接使用，未知离线包也可由管理员预览并确认，不要求一律预配 YAML 公钥。
+- `schema_version`: 固定为 `1`。
+- `requires`: 声明宿主兼容要求，包括 `zboard` SemVer 范围、`plugin_protocol`、`ui_bridge` 以及 `tested_zboard_versions`。
+- `config_schema`（可选，最大 **32 KiB** JSON Schema）：当插件未提供自定义管理配置页时，ZBoard 后台会自动根据此 Schema 渲染原生配置表单（支持校验与脱敏加密落库）。
+- `data`（可选）：声明插件专属的私有 SQL/KV 存储与宿主托管迁移脚本。
 
-一个数据库同时只有一个活动插件宿主。多实例部署需把插件页面和认证请求路由到活动宿主；重启或接管后重新建立页面及登录会话。插件初始化失败不会阻止核心服务启动，应检查插件状态和服务日志。
+## 8 个宿主 UI 插槽（UI Slots）
 
-原生服务插件不具备操作系统级沙箱。发布者和部署者必须把原生包视为受信任代码，详见[信任边界](./trust)。
+插件除了可以注册独立的沙箱页面（`PluginFrame`，自动接收宿主浅色/深色主题同步），还可以把入口嵌入以下 **8 个标准宿主插槽**：
 
-## 管理流程
+| 所属界面 | 插槽名（Slot ID） | 典型用途 |
+| --- | --- | --- |
+| **公开前台** | `auth.login.methods` | 第三方登录按钮（OIDC / Passkey 等） |
+| **用户前台** | `account.security.identities` | 账户安全页绑定/解绑外部身份 |
+| **用户前台** | `account.checkout.payment` | 套餐结账页支付方式 |
+| **用户前台** | `account.orders.payment` | 订单详情页续付/支付方式 |
+| **用户前台** | `account.overview.cards` | 用户首页扩展信息卡片 |
+| **用户前台** | `account.subscriptions.actions` | 订阅卡片扩展快捷动作（如客户端一键拉起） |
+| **管理后台** | `admin.user.identities` | 管理员查看/管理用户的外部身份绑定 |
+| **管理后台** | `admin.user.actions` | 管理员针对单个用户的扩展动作 |
 
-安装、数据准备、配置校验与版本切换由宿主完成，管理端不提供逐项能力授权或手动执行迁移。首次安装停用，更新保留原启停状态，失败保留原安装与数据。
+## 扩展能力分类
 
-当前只保留活动包，不支持历史回滚。卸载保留配置与私有数据；单独清除数据不会删除核心账户或订阅。完整操作语义见[生命周期与数据](./governance)。
+插件需在清单中最小化声明所需能力，宿主在准入和运行时强制校验：
 
-## 创建并签名离线包
+- **界面与公共路由**：UI 页面/插槽、公开 `/.well-known/*` 发现端点（例如 Connect 服务端能力发现）。
+- **配置与存储**：加密配置（上限 64 KiB）、私有 SQL/KV 存储（含自动迁移）、后台定时任务。
+- **基础设施提供方**：DNS 服务商扩展（对接 `DNS 解析`）、证书签发提供方（对接 `免费证书`）。
+- **商业化与账户作用域**：支付网关 / 报价 / 折扣核销（Commerce），以及细粒度的 Metering / Subscription / Account 读写作用域。
+- **身份提供方契约（`zboard.identity.provider.v1`）**：
+  - 对接 ZBoard 核心 OIDC 流程（`/api/v1/auth/oidc/{callback,finish,registration-code,password}`）；
+  - 插件只负责外部身份验证与返回标准主体声明，**账户创建权限、注册码校验、封禁状态检查与会话签发始终由 ZBoard 宿主掌控**，插件无法绕过站点的注册开关。
 
-从 ZBoard 仓库根目录使用仓库要求的 Go 工具链运行页面示例：
+## 生命周期、运行日志与治理规则
 
-```sh
-go -C backend run ./tools/pluginpackager \
-  -source ../examples/plugins/welcome \
-  -out /tmp/welcome.zbplugin
-```
-
-未指定 `-key` 时，工具在操作系统用户配置目录中生成并复用本地签名私钥。正式发布应固定并妥善保管发布者身份和密钥；可使用显式 `-key`、`-key-id`，或用 `-keygen` 生成密钥。私钥不得放入包、源仓库或上传给宿主。
-
-- 包包含 `manifest.json`、`ui/`、`runtimes/` 下允许的普通文件，工具生成摘要和 `signature.json`；不要手工修改已签名清单。
-- ID 保持稳定，版本使用严格 SemVer；只声明实际需要的能力、页面、组件与目标平台。
-- 包上限 32 MiB，展开内容上限 64 MiB、512 个文件；路径穿越、软链接、未声明文件与摘要不符会被拒绝。
-- 发布前验证首次安装、配置、启停、升级失败保留数据、卸载和重新安装；需要数据迁移时保留已发布的迁移历史。
-
-规范与可运行示例：[打包器](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/tools/pluginpackager/main.go)、[清单校验](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/internal/plugins/manifest.go)、[页面示例](https://github.com/zerodenet/zboard/tree/cf6f2cf0838880615063e94d7f5af3113ea03d9f/examples/plugins/welcome)。
-
-## 页面桥
-
-页面及指定位置组件运行在隔离 iframe 中，通过带会话令牌的消息桥访问被允许的操作。不能访问宿主 DOM、取得宿主登录令牌、任意联网或导航顶层窗口。每个请求仍校验页面身份、能力、用途与当前插件状态；停用或更换版本会使旧会话失效。
-
-业务页面用 `capabilities.list` 发现当前获准操作，再按返回契约调用；不要把某个管理员身份或输入中的用户 ID 当成额外授权。配置、私有存储的读写权限可以分别声明，旧的合并能力继续兼容。
-
-消息类型及校验见[前端桥实现](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/frontend/src/plugins/PluginFrame.vue)，业务操作见[宿主能力目录](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/internal/application/plugin_business_catalog.go)。身份入口另有[专用契约](./identity-reference)。
-
-## 服务端 SDK
-
-Go SDK 提供配置与健康检查、身份提供方、后台任务、DNS / 证书提供方、声明的 HTTP 路由和页面操作等专用接口。运行时身份必须与签名清单一致；配置应用按 revision 幂等，不应在配置测试或验证中执行扣款等业务副作用。
-
-原生插件已可通过私有认证连接调用获准的宿主能力，包括受限账户、订阅、消息和私有存储操作。接口不返回数据库连接、SQL、密码哈希或管理令牌；不得绕过声明能力访问内部 HTTP 接口。账户范围的原生调用还必须带有效的插件绑定身份，不能自行指定任意用户。
-
-不要在 Health、配置验证/应用/测试或身份交换等宿主发起的生命周期 RPC 中同步回调私有存储。宿主忙时返回 503，应退出当前回调后重试；修订号冲突 409 需要重新读取并决定，不能原样反复写入。
-
-权威入口：[RPC 契约](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/pkg/pluginapi/v1/control.proto)、[宿主调用 SDK](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/pkg/pluginapi/v1/host.go)、[存储 SDK](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/pkg/pluginapi/v1/storage.go)、[任务约定](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/pkg/pluginapi/v1/tasks.md)、[DNS](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/pkg/pluginapi/v1/dns.md)与[证书](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/pkg/pluginapi/v1/certificate.md)。
-
-## 提供市场目录
-
-公开市场的登记与发行元数据由 [zerodenet/plugins](https://github.com/zerodenet/plugins) 维护。按照该仓库当前贡献规范提交来源、发布者公钥、能力范围和发行信息；同一版本的包、大小和摘要必须保持不变。
-
-自建签名目录是可选分发方式，不是使用默认市场的前提。目录使用 `{payload, signature}`，签名覆盖 payload 的精确字节；schema 为 1，每个插件 ID 一条记录、最多 200 条，有效期须在未来 31 天内。目录及初始包地址必须为公开 HTTPS 443、无查询参数。条目公钥不自动获得签署其他目录的权力。
-
-使用打包器的 `-catalog`、`-key`、`-key-id`、`-out` 签名，发布后再配置宿主 `plugins.catalog_url` 和目录签名者公钥。具体字段以[目录解析与校验](https://github.com/zerodenet/zboard/blob/cf6f2cf0838880615063e94d7f5af3113ea03d9f/backend/internal/plugins/market.go)为准；不要把公开市场 JSON 直接填入该配置。
+1. **安装与启用准入**：新装插件默认停用；启用前宿主执行 `admission.accepted` 校验、SemVer/平台核验以及私有数据自动迁移。
+2. **配置测试钩子**：服务端插件可实现 `POST /api/v1/admin/plugins/:id/test` 处理逻辑，供管理员在界面点击 **`测试已保存配置`** 验证外部连通性。
+3. **脱敏运行日志**：插件标准日志由宿主收集进入每插件 **200 行内存环形缓冲区**（自动脱敏并在后台 `运行日志` 标签可见，重启清空）。
+4. **单主执行租约**：多实例共享同一数据库时，仅持有 1 分钟活性租约的单个宿主实例调度插件后台任务与执行运行时，避免并发双写。
+5. **数据保留与清理**：卸载插件默认保留配置和私有数据，直到管理员显式触发 `purge_data`（**`清除保留数据`**）才执行彻底销毁，并在 **`操作记录`** 中留痕。

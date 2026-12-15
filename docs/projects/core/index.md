@@ -2,20 +2,42 @@
 
 <ProjectMeta project-id="core" />
 
-Zero Core 是一个命令行代理程序。它用 JSON 配置接收应用连接、选择直连或远程代理，并处理分流、DNS 和 TUN 流量。
+Zero Core 是一个用 Rust 编写的高性能命令行代理与网络转发内核。它通过一份结构化的 JSON 配置文件驱动，既可以作为桌面端和网关的代理引擎，也可以作为远程代理服务器运行。
 
-## 第一次使用
+## 核心工作流一览
 
-从[第一次使用 Zero Core](./guides/quickstart)开始：在一页内完成下载、配置、第一条代理请求和停止。无需远程服务器或管理员权限。
+```text
+  入站流量 (inbounds / runtime.tun / endpoints)
+                     │
+                     ▼
+     ┌───────────────────────────────┐
+     │  静态 Hosts / DNS / Fake-IP   │
+     └───────────────┬───────────────┘
+                     ▼
+     ┌───────────────────────────────┐      控制面 (zero.api.v2 / zero.event.v2)
+     │  路由引擎 (30 种条件 / 规则集)  │◄───► 本地 IPC · HTTP/SSE · gRPC · 反向控制链路
+     └───────────────┬───────────────┘      + maintenance.notify.v1 运维交接
+                     ▼
+  出站流量 (outbounds / outbound_groups / endpoints)
+```
 
-如果你更想通过界面导入订阅、切换节点和开关系统代理，请在[项目选择](/projects/)中选择 ZNet Sink。
+## 什么时候直接使用 Zero Core？
 
-<span id="我想完成"></span>
-<span id="dns-与透明代理"></span>
+- 想在 **Linux 服务器、软路由或命令行**直接运行代理服务或透明网关；
+- 想基于 `zero.api.v2` / `zero.event.v2` 接入自研前端、管理面板或运维脚本；
+- 想精细编排多协议（VLESS / REALITY / Shadowsocks 2022 / Hysteria2 / AnyTLS / TUIC v5 / MASQUE / ShadowTLS v3）或 WireGuard / Tailscale 组网。
 
-完成第一次使用后，继续[接入自己的远程节点](./guides/configuration-basics)，再按需要[接管系统流量](./guides/tun-and-dns)。日常查连接、切节点和更新配置，使用[运行与观测](./guides/operations)；遇到问题直接看[故障排查](./guides/troubleshooting)。
+::: tip 只想在电脑上用图形界面上网？
+桌面日常使用请直接在[项目选型](/projects/)中选择 **ZNet Sink**，它内置可视化配置与内核管理，不需要手写 JSON。
+:::
 
-<span id="查字段和协议"></span>
-<span id="接口怎么选"></span>
+## 阅读导航
 
-[配置参考](./configuration/)和[控制接口](./control-plane/)按需查阅，不必从头阅读。贡献代码请看[参与 Core 开发](./contributing/)。
+- **新手入门**：先跟着 [快速上手：运行第一个代理](./guides/quickstart) 在本机跑通，再看 [安装、平台与自定义构建](./guides/installation) 和 [日常运维与热更新](./guides/operations)。
+- **编写配置**：
+  - [配置结构与核心字段](./configuration/)（全局架构、模式、出站组与运行时参数）
+  - [路由分流与规则集](./configuration/routing)（30 种匹配条件与 ZRS / Rule IR）
+  - [TUN、DNS、Fake-IP 与 Hosts](./configuration/tun-dns-hosts)
+  - [协议支持与配置示例](./protocols/)（17 种入站/出站、WireGuard/Tailscale 端点与 mTLS/CRL）
+- **自动化与集成**：查看 [控制面总览与安全模型](./control-plane/)、[API、反向控制链路与事件参考](./control-plane/api-and-events) 和 [CLI 命令速查](./control-plane/cli)。
+- **排障与升级**：查看 [故障排查与常见配置错误](./guides/troubleshooting) 和 [v2 升级与破坏性变更](./control-plane/breaking-changes)。
