@@ -1,58 +1,32 @@
-# 订阅分发、规则筛选与流量对账
+# 订阅分发与流量对账
 
-本页涵盖管理员和普通用户最常打交道的三件事：**多客户端订阅分发、托管规则集与订阅模板、以及分层流量统计与对账**。
+## 订阅管理
 
-## 一、用户如何获取与管理订阅
+- **用户前台（`我的服务 → 连接设备`）**：`生成订阅链接`（`/api/v1/client/subscription/:token`）、`重置链接`、`停用链接`、自动续费、流量重置购买、退订退款测算及 **`查看线路运行情况`**；**`我的服务 → 流量记录`** 支持按套餐/SKU/ID 筛选单条或 `全部订阅`。
+- **后台（`交易 → 订阅管理`）**：按 ID/邮箱/套餐、`订阅状态`（`有效`/`已到期`/`已取消`/`已结束`）、`配额状态`（`仍有余量`/`已经耗尽`）筛选；抽屉支持调额、凭据迁移、Fair Use 排查与退订。
 
-用户登录前台后，进入 **`我的服务 → 连接设备`**（`/account/subscription`）：
+## 6 种内置客户端订阅渲染器
 
-- **订阅链接操作**：点击 **`生成订阅链接`**、**`重置链接`**（链接泄露时立刻吊销旧 Token）或 **`停用链接`**；
-- **自助管理**：按需调整自动续费、购买流量重置包或申请退订（显示实时退订退款测算）；
-- **实时线路运行情况**：点击 **`查看线路运行情况`** 可查看所属订阅下各协议的当前在线概况；
-- **流量查询**：进入 **`我的服务 → 流量记录`**，顶部支持按套餐/SKU/ID 搜索筛选单条或 **`全部订阅`**。
-
-管理员可在 **`交易 → 订阅管理`**（`/admin/subscriptions`）按 ID、邮箱、套餐、**`订阅状态`**（`有效` / `已到期` / `已取消` / `已结束`）与 **`配额状态`**（`仍有余量` / `已经耗尽`）筛选，并在详情抽屉中调整额度、迁移凭据、排查 Fair Use 状态或执行退订。
-
-## 二、6 种内置客户端订阅渲染器
-
-ZBoard 原生内置 6 种主流客户端订阅格式，无需外部订阅转换服务：
-
-| 客户端格式 | 渲染内容说明 |
+| 格式 | 渲染内容 |
 | --- | --- |
-| **Zero (`znet-sink`)** | 完整 Zero JSON，支持 `outbound_groups`、`mixed` 入站、`dns.dispatch` 与预编译 **ZRS** 规则集 |
-| **Clash / Mihomo (`clash`)** | 标准 YAML（`proxies`、`proxy-groups`、`rule-providers`、`rules`） |
-| **sing-box (`sing-box`)** | 标准 sing-box JSON |
-| **Shadowrocket (`shadowrocket`)** | Base64 分享链接（VMess、VLESS、Trojan、Shadowsocks、Hysteria2、AnyTLS、TUIC） |
-| **Quantumult X (`quantumult-x`)** | `server_remote` 格式（Shadowsocks、VMess、Trojan） |
-| **v2rayN (`v2rayn`)** | Base64 标准分享链接 |
+| **Zero (`znet-sink`)** | Zero JSON（含 `outbound_groups`、`mixed`、`dns.dispatch` 与 ZRS 规则集） |
+| **Clash / Mihomo (`clash`)** | YAML（`proxies`、`proxy-groups`、`rule-providers`、`rules`） |
+| **sing-box (`sing-box`)** | sing-box JSON |
+| **Shadowrocket (`shadowrocket`)** | Base64 分享链接（VMess/VLESS/Trojan/SS/Hysteria2/AnyTLS/TUIC） |
+| **Quantumult X (`quantumult-x`)** | `server_remote`（SS/VMess/Trojan） |
+| **v2rayN (`v2rayn`)** | Base64 分享链接 |
 
-## 三、订阅模板与托管规则集
+## 订阅模板与托管规则集
 
-- **`交易 → 订阅模板`**（`/admin/subscription-templates`）：为不同客户端定制分组、路由策略与默认筛选规则。
-- **`交易 → 规则集`**（`/admin/subscription-templates/rule-sets`）：
-  - 规则源以规范 **Zero Rule IR v1**（`source.json`）保存在宿主机 `ZBOARD_MANAGED_RULE_HOST_DIR`；
-  - 容器内置 `zrs-compiler` 自动将其编译为高性能 **ZRS** 二进制，通过 `/api/v1/rules/:tag` 分发给 Zero 客户端与节点；
-  - 针对不支持 ZRS 的其他客户端，模板渲染器会自动按兼容映射降级输出对应格式。
+- **`交易 → 订阅模板`**：按客户端定制分组、路由与筛选规则。
+- **`交易 → 规则集`**：源文件以 **Zero Rule IR v1**（`source.json`）保存在 `ZBOARD_MANAGED_RULE_HOST_DIR`，内置 `zrs-compiler` 自动编译 ZRS 并经 `/api/v1/rules/:tag` 分发；非 Zero 客户端自动按兼容映射渲染。
 
-## 四、分层流量保留、对账与 Fair Use
+## 分层流量保留与对账
 
-ZBoard 在 v0.0.3 中对计量与统计体系做了精细化分层设计，确保长期运行下数据库体积可控、对账结果依然绝对精确：
-
-### 1. 结算对账与图表历史解耦
-- 所有节点流量上报在写入时即实时归集到 **`metering_settlement_results`**（订阅扣费与 **`节点 → 流量与对账`** 中的 **`明细与对账`** 永远以结算结果为准，不受图表历史过期影响）。
-- 重复上报的幂等回执与流状态会自动压实到 gzip 压缩冷页中，防重放又不撑爆数据库。
-
-### 2. 三档图表历史保留窗口
-
-| 统计粒度 | 保留时长 | 说明 |
-| --- | --- | --- |
-| **分钟级** | **24 小时** | 用于排查近期突发流量 |
-| **小时级** | **30 天** | 用于查看月度趋势 |
-| **天级（UTC）** | **365 天** | 按 UTC 日界线聚合，用于年度回溯 |
-
-::: info 迟到上报与“历史已过期”提示
-如果某台离线多天的节点重新上线并补传了超过窗口期的历史流量，ZBoard **仍会准确计入配额扣减与结算**，但不会重新生成已过期的图表分桶；界面会通过覆盖范围提示清晰告知当前图表的时间粒度与 UTC 边界。
-:::
-
-### 3. Fair Use 观测
-进入 **`用户 → Fair Use 观测`**（`/admin/fair-use`），可监控触发公平使用阈值（短时高带宽、并发设备异常等）的订阅与处理状态，配合套餐级 Fair Use 策略防止个别账号挤占共享节点资源。
+- **结算与图表解耦**：写入时聚合至 `metering_settlement_results`（配额扣减与 **`节点 → 流量与对账 → 明细与对账`** 均以此为准）；幂等回执与流下界压实至 gzip 冷页（每页最多 512 项 / 256 KiB 未压缩）。
+- **三档图表保留窗口**：
+  - 分钟级：**24 小时**
+  - 小时级：**30 天**
+  - 天级（UTC）：**365 天**
+  - 超窗迟到上报仍正常扣减配额与结算，不重建已过期图表分桶（`history_resolution=expired`）。
+- **Fair Use 观测（`用户 → Fair Use 观测`）**：监控并处置触发套餐公平使用阈值的订阅。

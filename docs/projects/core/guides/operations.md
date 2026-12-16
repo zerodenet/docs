@@ -1,59 +1,39 @@
-# 日常运维与热更新
+# 运维与热更新
 
-当 Zero Core 在本机或服务器长期运行时，你可以通过本地 CLI、策略组与热更新完成几乎所有日常操作，无需反复重启进程。
+## 常用 IPC 运维命令
 
-## 用 CLI 控制运行中的内核
-
-默认情况下，`zero` CLI 命令会通过本地 IPC 通道（Unix 为 `$HOME/.zero/control.sock`，Windows 为 `\\.\pipe\zero-control`）与运行中的守护进程通信；如果启动时用了 `--control-socket PATH`，查询命令加上 `--socket PATH` 即可。
+使用自定义 `--control-socket PATH` 启动时，查询命令附加 `--socket PATH`。完整命令见 [CLI 命令速查](../control-plane/cli)。
 
 ```bash
-# 查看运行状态与实时流量概要
 zero status
-
-# 切换运行模式（rule / direct / global）
 zero mode rule
 zero mode global proxy-group
-
-# 查看并切换策略组节点
 zero policies
 zero select auto-group hk-01
-
-# 查看活跃连接与订阅实时事件流
 zero flows
 zero events
 ```
 
-完整命令与参数表见 [CLI 命令速查](../control-plane/cli)。
-
-## 配置热更新（Hot Reload）
-
-修改 `config.json` 后，推荐始终遵守**“先校验，再热更”**两步：
+## 校验与热更新
 
 ```bash
-# 1. 离线校验新配置（不影响当前运行进程与本地持久化状态）
-zero validate new-config.json
-
-# 2. 通过本地 IPC 原子应用新配置
-zero reload new-config.json
+zero validate new-config.json   # 离线隔离校验，不修改运行态及本地缓存
+zero reload new-config.json     # 原子热应用，失败自动回滚保留原状态
 ```
 
-### 热更新时的安全边界
+热更新边界：
+- 无关配置变更尽量保持未受影响的监听器与 `api.control.connect` 长连接；反向控制链路自身变更会排空在途命令后再轮换。
+- `api.maintenance` 对远端 `config.apply` / `config.apply_runtime` 不可变。
 
-- **失败自动回滚**：如果新配置在校验或重建阶段失败，Zero Core 会保留原有运行状态并报错，不会中断现有转发。
-- **连接平滑切换**：未受影响的监听器和 `api.control.connect` 反向控制链路在无关配置变更时会尽量保持连接；反向控制链路自身变更时会等待在途命令排空后再切换。
-- **远端不可变字段**：`api.maintenance`（主机维护交接配置）只能由主机本地配置决定，通过远端 `config.apply` / `config.apply_runtime` 尝试修改会被明确拒绝。
+## 出站策略组（`outbound_groups`）
 
-## 出站组与自动测速（`outbound_groups`）
-
-Zero Core 支持 5 种出站策略组，可与路由规则和 `zero select` 配合使用：
-
-| 类型（`type`） | 核心字段 | 行为说明 |
+| `type` | 关键字段 | 行为 |
 | --- | --- | --- |
-| `selector` | `outbounds`, `default?`, `selected?` | 手动选择出口，支持通过 CLI / API 动态切换 |
-| `url_test` | `outbounds`, `url?`, `interval_seconds` (默认 300), `tolerance_ms` (默认 0) | 定时测速并自动选用延迟最低的节点；差值在 `tolerance_ms` 内不频繁切换 |
-| `fallback` | `outbounds` | 按顺序优先使用靠前的可用节点，故障时自动顺延 |
-| `load_balance` | `outbounds`, `strategy` (`"round_robin"` 或 `"random"`), `default?` | 在多个出站之间分摊流量 |
-| `relay` | `proxies` | 多跳链式代理，按数组顺序依次串联出口 |
+| `selector` | `outbounds`, `default?`, `selected?` | 手动选择，支持 API/CLI 动态切换 |
+| `url_test` | `outbounds`, `url?`, `interval_seconds` (默认 300), `tolerance_ms` (默认 0) | 定时测速选最低延迟，差值在容差内不切换 |
+| `fallback` | `outbounds` | 顺序优先使用首个可用出站 |
+| `load_balance` | `outbounds`, `strategy` (`"round_robin"` \| `"random"`), `default?` | 多出站负载均衡 |
+| `relay` | `proxies` | 按序多跳链式代理 |
 
 ```json
 {
@@ -76,20 +56,16 @@ Zero Core 支持 5 种出站策略组，可与路由规则和 `zero select` 配�
 }
 ```
 
-全局默认测速地址也可以在 `runtime.latency_test_url` 中统一指定。
-
-## 动态管理 TUN
-
-除了在配置文件 `runtime.tun` 中声明式开启外，你也可以在运行中按需动态启停或修复 TUN 路由：
+## 动态 TUN 控制
 
 ```bash
 zero tun start --addr 10.66.0.1/30 --tag tun
 zero tun status
-zero tun recover   # 排查或恢复系统路由表
+zero tun recover
 zero tun stop
 ```
 
-## 作为 Linux systemd 服务运行
+## systemd 服务模板
 
 ```ini
 [Unit]
@@ -107,7 +83,3 @@ LimitNOFILE=65536
 [Install]
 WantedBy=multi-user.target
 ```
-
-::: tip 使用 ZBoard 管理节点？
-如果你使用 **ZBoard** 管理服务器节点，无需手写 systemd 单元——使用面板的**一键节点安装向导**会自动安装 `zero.service` 以及免 SSH 维护所需的 `zboard-zero-maintenance.path` / `.service`。
-:::

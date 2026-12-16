@@ -1,40 +1,31 @@
 <span id="项目"></span>
 
-# 选择适合你的工具
+# 选择项目
 
-ZeroDeNet 由三个职责清晰的项目组成。你可以只用其中一个，也可以把它们串成一套完整的自建网络方案。
+三个核心项目彼此独立，按需求选择最小组合即可。
 
-## 三十秒选型
-
-| 你现在想做什么 | 选这个项目 | 直接开始 |
+| 场景 | 使用项目 | 入口 |
 | --- | --- | --- |
-| 已有订阅、配置或 WireGuard / Tailscale，想在电脑上直接用 | **ZNet Sink**（桌面客户端） | [完成第一次连接 →](/projects/znet-sink/guides/first-connection) |
-| 在电脑、网关或服务器上用 JSON 配置文件运行代理内核 | **Zero Core**（代理内核） | [运行第一个代理 →](/projects/core/guides/quickstart) |
-| 集中管理多台服务器、协议节点、用户订阅与流量 | **ZBoard**（管理面板） | [搭建第一条可用线路 →](/projects/zboard/guides/quickstart) |
+| 桌面端导入订阅、本地配置或 WireGuard / Tailscale | **ZNet Sink** | [快速上手 →](/projects/znet-sink/guides/first-connection) |
+| 服务器 / 网关 / 命令行运行 JSON 配置的代理内核 | **Zero Core** | [快速上手 →](/projects/core/guides/quickstart) |
+| Web 面板集中管理节点、协议、转发、订阅与流量 | **ZBoard** | [快速上手 →](/projects/zboard/guides/quickstart) |
+| 为 ZBoard / ZNet Sink 安装或发布签名插件 | **插件市场** | [插件市场说明 →](/marketplace/) |
 
-::: tip 常见误区
-- **只需要上网？** 安装 **ZNet Sink** 即可，它会自动帮你下载和管理本机 Zero 内核，**不需要**部署 ZBoard。
-- **只有一两台自用服务器？** 可以直接部署 **Zero Core**；如果你想要 Web 控制台、免 SSH 一键装节点、多协议与订阅生成，再上 **ZBoard**。
-:::
-
-## 项目总览
+## 项目目录
 
 <ProjectCatalog />
 
-## 它们是如何协同工作的？
+## 协作关系
 
 ```text
-  [ 你的电脑 / 浏览器 ]
-           │
-           ▼
-     ZNet Sink (桌面界面)  ◄─── 可选安装 Connect 插件对接面板账户
-           │ 本地 IPC
-           ▼
-     Zero Core (本机内核)  ──── 协议转发 / WireGuard / Tailscale ────► [ 远程节点 (Zero Core) ]
-                                                                                  ▲
-                                                                   免 SSH 反向控制链路 / 协议下发
-                                                                                  │
-                                                                           ZBoard (管理面板)
+  [ 桌面应用 ] ─► ZNet Sink ◄── 插件市场 (Connect 等)
+                      │ 本地 IPC
+                      ▼
+                 Zero Core (本机) ── 代理 / WireGuard / Tailscale ──► Zero Core (节点)
+                                                                            ▲
+                                                             反向控制链路 (WSS) / 协议下发
+                                                                            │
+                                                                         ZBoard
 ```
 
-想了解完整搭配场景和数据边界，请继续阅读[架构与典型组合](/solutions/)；想查看最新 v0.0.3 变动与版本兼容要求，请看[版本、升级与兼容](/progress)。
+详细拓扑与数据边界见 [架构与典型组合](/solutions/)，版本兼容见 [版本与兼容](/progress)。

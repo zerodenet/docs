@@ -1,23 +1,17 @@
-# 反馈问题与参与贡献
+# 参与贡献
 
-欢迎参与 ZNet Sink 的问题反馈、文档改进与源码贡献。
+## 问题反馈
 
-## 反馈 Bug 或提出建议
+提交至 [zerodenet/znet-sink/issues](https://github.com/zerodenet/znet-sink/issues)（Connect 相关问题提交至 [zerodenet/connect/issues](https://github.com/zerodenet/connect/issues)），附带：
 
-请前往官方仓库提交 Issue：[github.com/zerodenet/znet-sink/issues](https://github.com/zerodenet/znet-sink/issues)（若涉及 Connect 插件对接问题，请提交到 [zerodenet/connect/issues](https://github.com/zerodenet/connect/issues)）。
+1. ZNet Sink、Zero Core 及相关插件完整版本号；
+2. 操作系统、CPU 架构与界面模式（简约 / 专业）；
+3. 最小复现步骤、预期行为与实际报错；
+4. 已脱敏的日志或 **`调试 → IPC 监视器`** 脱敏复制内容（移除订阅 URL、令牌、私钥与个人域名）。
 
-为了帮助维护者快速复现，请在 Issue 中提供：
+## 源码开发
 
-1. **版本信息**：ZNet Sink 完整版本号、所用 Zero Core 版本号，以及相关插件版本。
-2. **运行环境**：操作系统、芯片架构（x86_64 / ARM64）与当前界面模式（简约 / 专业）。
-3. **复现步骤**：做了什么操作、预期结果、实际现象。
-4. **脱敏日志或最小配置**：可通过 **`日志`** 或 **`调试 → IPC 监视器`** 的脱敏复制功能导出，提交前务必删除订阅 URL、令牌、私钥与个人域名。
+技术栈：**Tauri v2 + Rust + SvelteKit / Svelte 5**，协议 **MPL-2.0**。
 
-## 参与源码开发
-
-ZNet Sink 基于 **Tauri v2 + Rust + SvelteKit / Svelte 5** 构建，开源协议为 **MPL-2.0**。
-
-1. Fork [zerodenet/znet-sink](https://github.com/zerodenet/znet-sink) 并从默认开发分支拉出特性分支。
-2. 阅读仓库内的工程规范与架构文档，保持前端类型检查、Rust 编译与单元测试通过。
-3. 提交 Pull Request 时说明改动动机、涉及的界面路径以及已验证的平台范围。
-4. 如果改动影响了用户界面、配置行为或安装步骤，欢迎同步到 [zerodenet/docs](https://github.com/zerodenet/docs) 更新本套文档。
+1. 从 [zerodenet/znet-sink](https://github.com/zerodenet/znet-sink) 拉出特性分支开发，遵循仓内工程规范并通过前端类型检查与 Rust 测试。
+2. PR 中注明变更范围与实测平台；涉及界面、配置或安装变更时同步更新 [zerodenet/docs](https://github.com/zerodenet/docs)。
