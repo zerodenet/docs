@@ -12,7 +12,7 @@
 从 [ZBoard Releases](https://github.com/zerodenet/zboard/releases) 选取版本标签并拉取部署文件：
 
 ```bash
-read -r -p 'Release 标签（如 v0.0.3-dev.202612110951）：' ZBOARD_VERSION
+read -r -p 'Release 标签（如 v0.0.3-dev.202612230740）：' ZBOARD_VERSION
 git clone --branch "$ZBOARD_VERSION" --depth 1 https://github.com/zerodenet/zboard.git
 cd zboard/deploy/docker
 ```
@@ -53,15 +53,15 @@ curl --fail http://127.0.0.1:8080/readyz
 ## 2. 初始化管理员
 
 1. 访问 `https://<面板域名>/setup` 创建首个管理员账号。
-2. 进入 **`系统 → 系统设置 → 站点设置`**，将 **Site URL** 设为真实外部 HTTPS 地址（节点回调与订阅链接依赖此项）。
+2. 进入 **`系统 → 系统设置 → 站点设置`**，将 **Site URL** 设为真实外部 **`https://`** 地址（引导脚本与反向控制链路强制要求 HTTPS，仅回环地址允许 HTTP）。
 
 ## 3. 免 SSH 一键接入节点
 
 1. **`节点 → 服务器管理`** → **`添加服务器`**。
-2. 点击节点操作栏 **`一键安装命令`**，勾选 **`启用反向主动控制链路`**（可选 **`安装后自动启用 BBR 网络优化`**），生成带临时令牌（`zbt_`）的安装命令。
-3. 在代理节点执行（Zero 二进制由面板缓存中转，节点无需访问 GitHub）：
+2. 点击节点操作栏 **`一键安装命令`**，勾选 **`启用反向主动控制链路`**（可选 **`安装后自动启用 BBR 网络优化`**），生成单次有效、通过 `Authorization: Bearer` 鉴权的安装命令。
+3. 在代理节点执行（Zero 二进制由面板缓存中转，节点无需访问 GitHub；如需重试可点击 **`重新生成安装命令`**）：
    ```bash
-   curl -fsSL "https://<面板域名>/api/zero/bootstrap/script?node_id=<id>&token=<token>" | sudo sh
+   curl -fsSL -H 'Authorization: Bearer zbt_<令牌>' "https://<面板域名>/api/zero/bootstrap/script?node_id=<id>" | sudo sh
    ```
 4. 弹窗每 4 秒自动轮询，显示 **`节点已上线并建立反向控制通道`** 即完成。
 

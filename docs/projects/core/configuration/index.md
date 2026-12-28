@@ -15,7 +15,7 @@ config.json
 ├── outbound_groups[]  策略组：selector | url_test | fallback | load_balance | relay
 ├── route              (必填) bypass / rule_sets / rules / auto_outbounds / final / url_rewrite
 ├── runtime            dns / tun / log / network / udp / device_load / 资源预算
-└── api                control / event_sinks / hooks / outbox / dead_letter / dispatcher / maintenance
+└── api                control / event_sinks / hooks / outbox / dead_letter / dispatcher
 ```
 
 ## 最小完整示例

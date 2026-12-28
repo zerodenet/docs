@@ -16,8 +16,8 @@
 | `masque` | ✅ | ✅ | — | RFC 9298/9484 QUIC HTTP/3、CONNECT-UDP & CONNECT-IP |
 | `shadowtls` | ✅ | ✅ | — | ShadowTLS v3 TCP over TLS、多用户与按 SNI 握手转发 |
 | `mieru` | ✅ | ✅ | — | TCP/UDP 承载、MUX（v3.33 兼容） |
-| `wireguard` | ✅ | ✅ | ✅ | 原生 Noise 引擎（`ring` ASM）、前缀树 LPM 路由、多 Peer、`outer_udp_proxy`、网络切换原地重绑 |
-| `tailscale` | — | ✅ | ✅ | ts2021 控制面（Tailscale / Headscale）、DERP v2 容灾、Netcheck、NAT 穿透/端口映射、Exit Node、子网路由、MagicDNS、入站 ICMP 转发 |
+| `wireguard` | ✅ | ✅ | ✅ | 原生 Noise 引擎（`ring` ASM）、前缀树 LPM 路由、多 Peer、3 字节非零 `reserved` 头、每 Peer 退避（10s–60s）与认证恢复、`outer_udp_proxy`、原地重绑 |
+| `tailscale` | — | ✅ | ✅ | ts2021 控制面（Tailscale / Headscale）、DERP v2 容灾、Netcheck、`enable_portmap`（默认 `true`，退出自动释放 UPnP/PCP/NAT-PMP 租约）、Exit Node、子网路由、MagicDNS、入站 ICMP、TUN 下 fail-closed 物理出口选择 |
 | `socks5` / `http` / `mixed` | ✅ | ✅ (`socks5`/`http`) | — | 首包嗅探、HTTP CONNECT 自定义 Header 与 TLS |
 | `direct` / `block` | ✅ (`direct`) | ✅ | — | `direct` 出站支持 `dial` 绑定网卡 / 源 IP / Routing Mark |
 | `tproxy` / `redirect` | ✅ | — | — | Linux 透明代理（`tproxy` 支持 `tcp`/`udp`/`both`） |
@@ -107,7 +107,8 @@
 
 ## WireGuard 与 Tailscale 端点 {#wireguard-与-tailscale-端点}
 
-Tailscale 端点使用 `protocol.udp_port`（`0` 自动分配），禁止配置 `listen`；WireGuard 端点启用 `directions.inbound: true` 时必填 `listen`。
+- **WireGuard**：启用 `directions.inbound: true` 时必填 `listen`。支持非零 3 字节 `reserved` 头字段（如 Cloudflare WARP）；多 Peer 共享端点在所有失败 Peer 完成认证握手恢复前保持 `Degraded`。
+- **Tailscale**：使用 `protocol.udp_port`（`0` 自动分配），禁止配置 `listen`；`enable_portmap` 默认 `true`；状态文件拒绝符号链接/重解析点且限制 ≤ 64 KiB。
 
 ::: code-group
 ```json [Tailscale]
@@ -123,6 +124,7 @@ Tailscale 端点使用 `protocol.udp_port`（`0` 自动分配），禁止配置 
         "auth_key": "tskey-auth-REPLACE_ME",
         "accept_routes": true,
         "accept_dns": true,
+        "enable_portmap": true,
         "mtu": 1280,
         "udp_port": 0
       }
@@ -149,6 +151,7 @@ Tailscale 端点使用 `protocol.udp_port`（`0` 自动分配），禁止配置 
             "public_key": "BASE64_PEER_PUBLIC_KEY",
             "endpoint": "203.0.113.10:51820",
             "allowed_ips": ["10.200.0.2/32"],
+            "reserved": [1, 2, 3],
             "persistent_keepalive_secs": 25
           }
         ]

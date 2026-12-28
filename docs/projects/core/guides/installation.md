@@ -2,7 +2,7 @@
 
 ## 官方预编译包（`--all-features`）
 
-发布于 [zerodenet/core/releases](https://github.com/zerodenet/core/releases)，附 `.sha256` 校验文件：
+发布于 [zerodenet/core/releases](https://github.com/zerodenet/core/releases)，随包附 `.sha256` 校验文件及 **`release-manifest.json`**（`schema_version: 1`）：
 
 | Target | 文件名 | 备注 |
 | --- | --- | --- |
@@ -11,6 +11,9 @@
 | `aarch64-apple-darwin` | `zero-darwin-aarch64.tar.gz` | macOS ARM64 |
 | `x86_64-apple-darwin` | `zero-darwin-x86_64.tar.gz` | macOS x86_64 |
 | `x86_64-pc-windows-msvc` | `zero-windows-x86_64.zip` | 含 `zero.exe` 与匹配版本 `wintun.dll` |
+
+### `release-manifest.json`（v1）完整性校验
+Release 清单记录 `version`、`git_commit` 及每个发布包的 `os`/`arch`/`abi`/`features`、压缩包 `sha256` 与解压后可执行文件 `binary_sha256`（纯 SHA-256 内容完整性校验，不使用 Minisign），客户端与 ZBoard 自动用于下载前后的双阶段校验。安装后可执行 `zero build-info --json` 核对运行二进制的 `binary_sha256` 与 `git_commit`。
 
 ## Cargo 特性裁剪构建
 
