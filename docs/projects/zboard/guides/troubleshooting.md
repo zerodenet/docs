@@ -13,10 +13,13 @@
 
 | 现象 | 处理 |
 | --- | --- |
-| **一键安装报令牌无效/过期** | `zbt_` 令牌过期或达到最大次数，重新在 **`一键安装命令`** 签发。 |
-| **反向控制通道始终离线** | 1. 核对 **`站点设置`** 的外部 HTTPS Site URL；2. 确认反代放行 `/api/zero/control/ws` 的 WebSocket `Upgrade`/`Connection` 头；3. 节点执行 `journalctl -u zero -n 50`。 |
-| **无法免 SSH 升级内核** | 需节点本地配置已开 `api.maintenance` 且内核宣告 `maintenance.notify.v1`；检查 `zboard-zero-maintenance.path` 状态，老节点先用 SSH 升一次或重跑一键脚本。 |
-| **免 SSH 升级中途失败** | `zboard-zero-manage` 独立运行，健康校验失败自动从 `/var/lib/zerodenet/backups/` 回滚；也可在 **`内核`** 标签手动点击 **`回滚上一版本`**。 |
+| **一键安装报令牌无效、已消耗或要求 HTTPS** | 引导令牌仅支持**单次兑换**且需通过 `Authorization: Bearer` 鉴权（禁止 `?token=`），面板 `site_url` 须为 `https://`（回环除外）。点击 **`重新生成安装命令`** 获取新令牌。 |
+| **反向控制通道始终离线** | 1. 核对 **`站点设置`** 的外部 HTTPS Site URL；2. 确认反代放行 `/api/zero/control/ws` 的 WebSocket `Upgrade`/`Connection` 头；3. 若 **`管理连接`** 配置了 `固定代理出口`（失败不静默直连），点击 **`测试反向控制连接`** 核对代理池可用性；4. 节点执行 `journalctl -u zero -n 50`。 |
+| **无法免 SSH 升级内核** | 需 `zero.service` 已传 `--maintenance-dir` 且实时 `capabilities.features` 宣告 `maintenance.notify.v1`；检查 `zboard-zero-maintenance.path` 与 `zboard-zero-maintenance.timer` 状态，老节点先用 SSH 升一次或重跑一键脚本。 |
+| **节点维护卡在 `unknown` 或 `rollback_failed`** | `unknown` 点 **`核对维护结果`**（后台亦每 30 秒自动核对）；`rollback_failed` 必须先在节点执行 `sudo zboard-zero-manage repair-confirm`，再在面板点 **`确认已修复并复检`**，禁止手动改库解锁。 |
+| **提示 `内核当前未运行`** | 通过 SSH 排查或在节点执行 `sudo zboard-zero-manage start`。 |
+| **提示 `面板拉取发布源受阻，节点尚未改动`** | 在 **`内核 → 面板发布源下载设置`** 配置 HTTP CONNECT / SOCKS5 下载代理并测试，或直接切至 **`已校验制品`** / **`本地上传`**。 |
+| **列表显示 `时钟偏快` 或 `运行监听与转发状态` 显示 `待确认`** | `时钟偏快` 表示节点时间超前超过 2 分钟，检查节点 NTP 同步；`待确认` 表示超过 5 分钟无有效逐入站诊断证据或旧内核无 `inbound_listeners` 明细（有 SSH 时可触发 `ss` 复核）。 |
 
 ## 协议、订阅与流量
 
