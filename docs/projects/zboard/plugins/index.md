@@ -4,10 +4,7 @@ ZBoard 通过签名插件（`.zbplugin`）扩展第三方登录、支付通道�
 
 ## 接入插件市场与信任模型
 
-1. **配置目录源与信任公钥**：
-   - 环境变量设 `ZBOARD_PLUGIN_CATALOG_URL`（或在 `/app/etc/zboard.yaml` 配 `plugins.catalog_url`），指向公开 HTTPS 目录接口，例如：
-     `https://plugins.zerodenet.org/api/plugins/zboard/stable.json`（可选 `rc.json` / `dev.json`）。
-   - 在 `zboard.yaml` 的 `plugins.trusted_publishers` 登记受信任发布者的 Base64 32 字节 Ed25519 公钥。
+1. **选择目录源**。默认使用公开市场，已安装插件可在「检查更新」中查看新增权限和使用范围。使用自定义源时，将 `plugins.catalog_url` 指向符合 ZBoard 格式的签名目录，并在 `plugins.trusted_publishers` 中登记可信发布者的 Ed25519 公钥。公开市场的渠道快照不能直接作为自定义签名目录。
 2. **公钥固定（Trust-on-Pinning）**：插件安装后锁定其签名公钥；后续若签名密钥变化或信任撤销，覆盖安装将被拒绝。
 3. **单实例租约与隔离**：同库同时仅 1 个实例持有插件执行租约（1 分钟心跳）；插件异常不影响核心 API。
 
