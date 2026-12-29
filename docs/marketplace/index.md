@@ -5,24 +5,20 @@
 ## 职责边界
 
 ```text
-  发布者 GitHub Release (签名 .zbplugin / .zspkg + marketplace-entry.json)
-                          │ 每 3 小时或登记触发自动索引
-                          ▼
-  plugins.zerodenet.org (Cloudflare Pages 主站 / GitHub Pages 备用)
-     ├── catalogs/plugins.json                    唯一登记目录 (schema-v3)
-     └── /api/plugins/{host}/{channel}.json       6 个静态发现接口
-                          │ 宿主拉取元数据，直接从发布者 Release 下载包
-                          ▼
-  宿主（ZBoard / ZNet Sink）：独立验签 · 校验兼容性 · 展示权限 · 用户确认 · 运行时授权
+  插件市场 → 宿主读取目录，识别插件、发布者公钥和仓库
+  发布者 GitHub Releases → 宿主查询版本清单，筛选兼容目标
+  宿主 → 下载对应平台的签名包，校验身份、摘要和权限，交由用户确认
 ```
 
 - **仅提供索引与来源核验**：市场验证提交者对源码仓库的控制权及发行清单一致性，不托管也不执行插件安装包。
 - **不做安全背书与权限审批**：收录不代表代码审计通过；新版本扩大权限或界面范围不需要重新向市场申请，权限审批与运行时隔离完全由宿主负责。
 - **离线与私有插件不受限**：离线导入 `.zbplugin` / `.zspkg`、私有插件与本地开发测试均由各宿主自行处理，不依赖市场。
 
-## 静态发现接口
+## 默认目录与兼容接口
 
-市场为每个宿主和发布渠道派生 6 个只读 JSON 端点，供宿主客户端和面板直接拉取：
+新版宿主通过 [ZBoard 目录](https://plugins.zerodenet.org/api/catalogs/zboard.json) 和 [ZNet Sink 目录](https://plugins.zerodenet.org/api/catalogs/znet-sink.json) 查找插件，再从登记仓库读取发行清单。两端独立判断宿主版本、平台与接口能力。客户端缺少新版要求的接口时，面板仍可单独更新。安装前请阅读[签名与授权说明](./trust)。
+
+旧版宿主仍可读取统一快照 `/api/plugins.json` 和按宿主、渠道划分的六个只读快照。
 
 ```text
 https://plugins.zerodenet.org/api/plugins/{host}/{channel}.json
@@ -39,7 +35,7 @@ https://plugins.zerodenet.org/api/plugins/{host}/{channel}.json
 ### 宿主如何接入
 
 - **ZNet Sink**：内置默认市场源，在 **`插件 → 插件市场`** 直接浏览并切换 `stable` / `rc` / `dev` 渠道安装，安装包直接从作者 GitHub Release 下载。详见 [ZNet Sink 插件与 Connect](/projects/znet-sink/guides/plugins)。
-- **ZBoard**：在 `.env.release` 设置 `ZBOARD_PLUGIN_CATALOG_URL`（或在 `zboard.yaml` 配置 `plugins.catalog_url`）并在 `plugins.trusted_publishers` 登记受信任发布者的 Ed25519 公钥，即可在 **`系统 → 插件管理 → 添加插件`** 在线安装。详见 [ZBoard 插件管理](/projects/zboard/plugins/)。
+- **ZBoard** 默认使用公开目录。打开插件管理，选择「检查更新」查看本地版本和兼容发行包。自定义签名目录的设置见 [ZBoard 插件管理](/projects/zboard/plugins/)。
 
 ## 当前已收录插件
 
@@ -59,7 +55,7 @@ https://plugins.zerodenet.org/api/plugins/{host}/{channel}.json
 2. **发布 GitHub Release**：在公开 Release 上传签名后的 `.zbplugin` / `.zspkg` 及对应的 schema-v1 `marketplace-entry.json`（含源码标签、完整 Commit、宿主版本范围、界面/能力声明与资产 SHA-256 / 签名信息）。
 3. **提交一次登记**：由仓库所有者或具备写权限的协作者提交 [首次登记表单](https://github.com/zerodenet/plugins/issues/new?template=submit-plugin.yml)（跨仓权限接口受限时可使用仓库默认分支的公开文件完成来源授权）。
 4. **后续维护**：
-   - **普通发版**：直接发新的 GitHub Release 即可，无需再提 Issue；市场每 3 小时自动刷新索引。
+   - **普通发版**：同一发行使用一个版本号、一个标签和一份 `marketplace-entry.json`，包含各宿主和平台的签名包。在目标中按需声明 `api_version`、`ui_bridge` 和 `requires_methods`，保持与签名包一致。新版宿主可直接查到新发行，无需再提 Issue。网站与旧版快照由独立定时任务每三小时尝试刷新，可能晚于仓库发布。
    - **变更资料 / 迁移仓库 / 轮换密钥 / 撤回**：提交 [资料更新表单](https://github.com/zerodenet/plugins/issues/new?template=update-plugin.yml)（仓库迁移需同时验证新旧仓库控制权；既有产品 ID 撤回后不会静默重新分配）。
 
 详细契约（JSON Schema、自动化规则与来源控制校验）见 [zerodenet/plugins](https://github.com/zerodenet/plugins) 仓库的 `docs/` 与 `schemas/` 目录。
